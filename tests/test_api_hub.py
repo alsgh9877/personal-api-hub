@@ -365,6 +365,25 @@ class TestCollectorSheetAdapter(unittest.TestCase):
         self.assertEqual(self.adapter.query(status="", record_type="NEWS")["items"][0]["record_uid"], "n::1")
         self.assertEqual(self.adapter.query(status="마감", keyword="")["totalMatched"], 1)
 
+    def test_query_recomputes_dday_at_query_time(self):
+        # 12/9 P4: 캐시가 오래되면 저장 d_day 가 틀리므로 조회 시점(KST) 기준 값을 함께 준다. 저장값은 보존.
+        import datetime as _dt
+        res = self.adapter.query(status="", keyword="", today=_dt.date(2026, 12, 10))
+        by = {i["record_uid"]: i for i in res["items"]}
+        self.assertEqual(by["a::3"]["d_day_live"], "마감")       # 12/8 마감 → 지남
+        self.assertTrue(by["a::3"]["deadline_passed"])
+        self.assertEqual(by["a::2"]["d_day_live"], "D-DAY")      # 12/10 당일
+        self.assertFalse(by["a::2"]["deadline_passed"])
+        self.assertEqual(by["a::1"]["d_day_live"], "D-10")
+        self.assertEqual(by["a::4"]["d_day_live"], "")            # 상시: 계산 안 함
+        self.assertFalse(by["a::4"]["deadline_passed"])
+        self.assertEqual(res["deadlinePassedCount"], 2)            # a::3, a::5
+        self.assertEqual(res["liveDdayBasis"], "2026-12-10")
+        self.assertIn("d_day", by["a::1"])                        # 기존 필드 유지(하위 호환)
+
+    def test_hub_version_matches_release(self):
+        self.assertEqual(hub.HUB_VERSION, "0.3.1")
+
     def test_status_tab_masks_keys(self):
         text = json.dumps(self.adapter.collector_status(), ensure_ascii=False)
         self.assertNotIn("REAL-KEY-SHOULD-HIDE", text)
@@ -447,7 +466,7 @@ class TestSheetsReadPath(unittest.TestCase):
 
     def test_sheets_api_reader_only_issues_values_get(self):
         tr = MockTransport([hub.RawResponse(200, json.dumps({"values": [hub.CANONICAL_FIELDS, job("a::1")]}).encode())])
-        sid = "EXAMPLE_SPREADSHEET_ID_0000000000000000000000"
+        sid = "1INAinCdzQl0PUYqD_Z5sQz9OC8af5GQ4Ioak3HVglGw"
         r = hub.SheetsApiReader(sid, tr, env={"GOOGLE_SHEETS_READONLY_TOKEN": FAKE_KEY})
         res = hub.CollectorSheetAdapter(r).safe_query()
         self.assertEqual(res["status"], hub.SUCCESS)
@@ -462,7 +481,7 @@ class TestSheetsReadPath(unittest.TestCase):
             self.assertNotIn(bad, src)
 
     def test_sheets_api_reader_without_token_or_403(self):
-        sid = "EXAMPLE_SPREADSHEET_ID_0000000000000000000000"
+        sid = "1INAinCdzQl0PUYqD_Z5sQz9OC8af5GQ4Ioak3HVglGw"
         tr = MockTransport([hub.RawResponse(403, b'{"error":{"code":403}}')])
         no_tok = hub.CollectorSheetAdapter(hub.SheetsApiReader(sid, tr, env={})).safe_query()
         self.assertEqual(no_tok["status"], hub.AUTH_POLICY_RESTRICTED)

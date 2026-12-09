@@ -30,7 +30,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
-HUB_VERSION = "0.2.0"
+HUB_VERSION = "0.3.1"
 KST = dt.timezone(dt.timedelta(hours=9))
 DEFAULT_STATE = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "PersonalApiHub" / "hub.sqlite3"
 
@@ -676,8 +676,21 @@ class CollectorSheetAdapter:
         status = SUCCESS if res["totalMatched"] else "EMPTY"
         return {**base, **res, "status": status, "duplicates": sorted(set(self.duplicates))}
 
+    @staticmethod
+    def live_deadline(end_date: str, today: dt.date) -> tuple[str, bool]:
+        """저장된 d_day 는 수집 시점 값이라 캐시가 오래되면 틀린다. 조회 시점(KST) 기준으로 다시 계산한다."""
+        try:
+            end = dt.date.fromisoformat((end_date or "").strip()[:10])
+        except ValueError:
+            return "", False
+        days = (end - today).days
+        if days < 0:
+            return "마감", True
+        return ("D-DAY" if days == 0 else f"D-{days}"), False
+
     def query(self, status: str = "진행중", source_id: str = "", record_type: str = "JOB",
-              keyword: str = "", limit: int = 50) -> dict:
+              keyword: str = "", limit: int = 50, today: dt.date | None = None) -> dict:
+        today = today or now_kst().date()
         kw = keyword.strip().lower()
         items = []
         for rec in self._records():
@@ -690,9 +703,12 @@ class CollectorSheetAdapter:
             if kw and kw not in " ".join([rec["title"], rec["org_name"], rec["category_field"],
                                           rec["raw_summary"]]).lower():
                 continue
-            items.append(rec)
+            live, passed = self.live_deadline(rec["end_date"], today)
+            items.append({**rec, "d_day_live": live, "deadline_passed": passed})
         items.sort(key=lambda r: (r["end_date"] == "", r["end_date"], r["title"]))  # 마감 임박순, 상시는 뒤
-        return {"schemaVersion": "1.0.0", "totalMatched": len(items), "items": items[:max(0, int(limit))]}
+        return {"schemaVersion": "1.0.0", "totalMatched": len(items),
+                "deadlinePassedCount": sum(1 for r in items if r["deadline_passed"]),
+                "liveDdayBasis": today.isoformat(), "items": items[:max(0, int(limit))]}
 
     def collector_status(self) -> dict:
         rows = self.reader.read(self.STATUS_TAB)
