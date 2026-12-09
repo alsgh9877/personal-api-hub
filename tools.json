@@ -1,0 +1,31 @@
+{
+  "_설명": "읽기 전용(GET) 도구만 등록하는 예시입니다. 키 값은 절대 적지 말고 auth_env에 환경 변수 이름만 적습니다. 인증이 필요한 도구는 기본 OFF로 두고, 본인 환경 변수를 설정한 뒤 켭니다.",
+  "tools": [
+    {
+      "tool_id": "local.example.status",
+      "name": "로컬 서비스 상태 예시",
+      "source_name": "로컬 서비스 (127.0.0.1)",
+      "base_url": "http://127.0.0.1:8080/api/status",
+      "enabled": true,
+      "cache_ttl": 60,
+      "timeout": 3,
+      "max_retries": 1,
+      "notes": "로컬 읽기 전용 예시. 실제 주소·포트는 사용 환경에 맞게 바꾸세요."
+    },
+    {
+      "tool_id": "datagokr.example",
+      "name": "공공데이터포털 형식 예시",
+      "source_name": "공공데이터포털",
+      "base_url": "https://apis.data.go.kr/EXAMPLE/endpoint",
+      "enabled": false,
+      "auth_env": "DATA_GO_KR_SERVICE_KEY",
+      "auth_param": "serviceKey",
+      "daily_limit": 1000,
+      "cache_ttl": 21600,
+      "timeout": 15,
+      "max_retries": 1,
+      "allowed_params": ["pageNo", "numOfRows", "resultType"],
+      "notes": "기본 OFF. 환경 변수 DATA_GO_KR_SERVICE_KEY 가 있을 때만 호출합니다."
+    }
+  ]
+}
