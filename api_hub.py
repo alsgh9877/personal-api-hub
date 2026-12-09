@@ -30,7 +30,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
-HUB_VERSION = "0.3.1"
+HUB_VERSION = "0.3.2"
 KST = dt.timezone(dt.timedelta(hours=9))
 DEFAULT_STATE = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "PersonalApiHub" / "hub.sqlite3"
 
