@@ -466,7 +466,7 @@ class TestSheetsReadPath(unittest.TestCase):
 
     def test_sheets_api_reader_only_issues_values_get(self):
         tr = MockTransport([hub.RawResponse(200, json.dumps({"values": [hub.CANONICAL_FIELDS, job("a::1")]}).encode())])
-        sid = "1INAinCdzQl0PUYqD_Z5sQz9OC8af5GQ4Ioak3HVglGw"
+        sid = "1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
         r = hub.SheetsApiReader(sid, tr, env={"GOOGLE_SHEETS_READONLY_TOKEN": FAKE_KEY})
         res = hub.CollectorSheetAdapter(r).safe_query()
         self.assertEqual(res["status"], hub.SUCCESS)
@@ -481,7 +481,7 @@ class TestSheetsReadPath(unittest.TestCase):
             self.assertNotIn(bad, src)
 
     def test_sheets_api_reader_without_token_or_403(self):
-        sid = "1INAinCdzQl0PUYqD_Z5sQz9OC8af5GQ4Ioak3HVglGw"
+        sid = "1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
         tr = MockTransport([hub.RawResponse(403, b'{"error":{"code":403}}')])
         no_tok = hub.CollectorSheetAdapter(hub.SheetsApiReader(sid, tr, env={})).safe_query()
         self.assertEqual(no_tok["status"], hub.AUTH_POLICY_RESTRICTED)
