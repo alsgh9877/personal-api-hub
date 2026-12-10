@@ -86,13 +86,44 @@ $env:DATA_GO_KR_SERVICE_KEY = "발급받은_키"
 - 등록 단계에서 쓰기 메서드, `http` 외부 주소, URL 내 키를 거부합니다.
 - 이 모듈은 **읽기 전용**이며, 원격 서비스에 쓰기 요청을 보내는 기능이 없습니다.
 
+## Live Sync (v0.4.0)
+
+여러 개인 데이터 공급원을 **읽기 전용**으로 한 번에 조회해 하나의 JSON(`api-hub-live.v2`)으로 묶는 하위 명령입니다(`livesync.py`).
+
+- 공급원: 관제 스냅숏 JSON 폴더, ActivityWatch 로컬 API(`127.0.0.1:5600`), Hub 호출 기록 DB, 채용 DB 캐시, Windows 예약 작업 상태, OwnTracks 좌표 없는 요약(HTTP, [계약](OWNTRACKS_SUMMARY_HTTP.md)).
+- 공급원마다 `ok/error`, 연결 종류(`real/synthetic/unconnected`), 신선도(TTL)를 따로 표시합니다. 꺼 둔 도구는 장애가 아니라 `unconnected`로 구분합니다.
+- 좌표성 키(`lat`·`lon` 등)는 받는 즉시 버리고 개수만 보고합니다. 토큰은 환경 변수 **이름**만 받고 값은 출력·로그에 넣지 않습니다.
+- 결과는 임시 파일 → 원자 교체로 저장하고, 잠금 파일로 동시 실행을 막습니다.
+
+```powershell
+$env:HUB_LIVESYNC_DIR = "C:\경로\livesync"          # 상태·출력 폴더(선택)
+$env:HOMEWAKE_TOKEN   = "<수신 서버 토큰>"              # OwnTracks 요약을 쓸 때만
+python api_hub.py livesync --pickle-dir "<스냅숏 폴더>" --owntracks-summary-url "http://<사설망 주소>:<포트>/api/owntracks-summary" run
+python api_hub.py livesync status
+```
+
+### 성능 기록 (기존 측정 재사용, 이번 릴리스에서 재측정하지 않음)
+
+| 항목 | 개선 전 | 개선 후 |
+|---|---|---|
+| 첫 실행(cold) | 19.2초 | 2.4초 |
+| 무변경 재실행 | 18.3초 | 2.3초 |
+| 1파일 변경 후 | 18.4초 | — |
+| 메모리(Peak RSS) | 113~115MB | 113~115MB(동일) |
+
+- **입력 규모**: 실제 운영 데이터의 읽기 전용 사본(관제 스냅숏 1개 + Hub 호출 DB 1개) + 실패 공급원 4개가 섞인 상태. 사본 내용은 저장소에 포함하지 않았습니다.
+- **원인과 개선**: 16.0초가 실패 공급원 4개의 재시도 대기(백오프)였습니다. 파일 없음·비활성 도구 같은 **결정적 오류는 재시도하지 않고 즉시 확정**하도록 바꿨습니다(`SourceFetchError.retryable`). 공급원 상태 결과는 개선 전과 같습니다.
+- **재현 방법**: 존재하지 않는 `--pickle-dir`·`--hub-db` 경로를 주고 `python api_hub.py livesync run`을 실행하면 결정적 오류 경로가 재시도 없이 끝나는 것을 확인할 수 있습니다. 실행 시간은 PowerShell `Measure-Command { python api_hub.py livesync run }`으로 잽니다.
+- **측정 환경**: Windows, Python 3.12.0, 2026-12-10. psutil 10ms 폴링 근사치.
+- **한계**: 개인 PC 1대에서 잰 값이라 다른 환경의 절대 시간은 다를 수 있습니다. 정상 공급원만 있을 때의 시간은 각 공급원(네트워크·디스크) 응답에 좌우됩니다.
+
 ## 테스트
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
-**36개 통과** (2026-12-09, 약 3초, 외부 네트워크 호출 없음 — 모의 전송과 `127.0.0.1` 모의 서버만 사용).
+**63개 통과** (2026-12-10, 약 9초, Live Sync 25개 포함, 외부 네트워크 호출 없음 — 모의 전송과 `127.0.0.1` 모의 서버만 사용).
 
 검증 범위: 등록 거부(쓰기·URL 키·http 외부·중복), 목록에 키 값 미노출, 기본 OFF, 성공 봉투·출처·갱신일, 헤더 인증, 키 없음·비활성·미등록·허용 외 파라미터, 캐시 TTL·우회, 동시 동일 요청 1회, 재시도·백오프·Retry-After, 인증/404 무재시도·마스킹, 네트워크 오류 마스킹, 한도 안전 상한·날짜 초기화, 상태 DB 재시작 유지·키 미저장, MCP stdio 프로토콜.
 

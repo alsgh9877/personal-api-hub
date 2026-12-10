@@ -36,6 +36,12 @@ print(h.call("local.example.status")["status"])
 - Local state lives in `%LOCALAPPDATA%\PersonalApiHub\hub.sqlite3`; key values are not stored (verified by tests).
 - Read-only by design: there is no code path that sends a write request to a remote service.
 
+## Live Sync (v0.4.0)
+
+`python api_hub.py livesync run` aggregates several personal sources read-only (dashboard snapshot JSON, local ActivityWatch, Hub call log, job-collector cache, a Windows scheduled task, and a coordinate-free OwnTracks summary over HTTP — see `OWNTRACKS_SUMMARY_HTTP.md`) into one `api-hub-live.v2` JSON with per-source status, connection kind and freshness. Coordinate-like keys are dropped on arrival; tokens are read from an environment variable name only.
+
+Performance (earlier measurement reused, not re-run for this release; Windows, Python 3.12, read-only copies of real data with 4 failing sources): cold run 19.2 s → 2.4 s, unchanged re-run 18.3 s → 2.3 s, peak RSS unchanged (113–115 MB). Cause: 16 s was retry back-off on deterministic errors (missing file, disabled tool); these now fail fast without retry. Source results are identical before and after. Numbers come from one PC and will differ elsewhere.
+
 ## Tests
 
 ```powershell

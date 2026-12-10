@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.0] - 2026-12-10
+
+### Added
+- `livesync` 하위 명령과 `livesync.py`: 개인 데이터 공급원 읽기 전용 집계(`api-hub-live.v2`), 공급원별 상태·연결 종류·신선도, 원자 저장·잠금
+- OwnTracks 좌표 없는 요약 HTTP 어댑터와 계약 문서(`OWNTRACKS_SUMMARY_HTTP.md`, `owntracks-summary.v1`)
+- 테스트 25개(`tests/test_livesync.py`) — 전체 63개
+
+### Changed
+- 결정적 오류는 재시도 없이 즉시 확정(실측 cold 19.2초 → 2.4초). README "성능 기록" 참조
+
 ## [0.3.2] - 2026-12-10
 
 ### Changed

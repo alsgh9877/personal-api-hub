@@ -3,3 +3,7 @@ __pycache__/
 .venv/
 venv/
 hub.sqlite3
+*.sqlite3
+*.db
+*.lock
+livesync_*.json

@@ -30,7 +30,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
-HUB_VERSION = "0.3.2"
+HUB_VERSION = "0.4.0"
 KST = dt.timezone(dt.timedelta(hours=9))
 DEFAULT_STATE = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "PersonalApiHub" / "hub.sqlite3"
 
@@ -898,8 +898,47 @@ def main(argv=None) -> int:
     ci.add_argument("--force", action="store_true", help="완료·신선도·행 수 검사를 건너뜀(열 계약 검사는 유지)")
     cs = sub.add_parser("cache-status", help="채용 DB 로컬 캐시의 마지막 동기화·건수·신선도")
     cs.add_argument("--dir", default=os.environ.get("HUB_VALUES_DIR", str(DEFAULT_VALUES_DIR)))
+    ls = sub.add_parser("livesync", help="Live Sync 통합 데이터 연동(읽기 전용 어댑터 집계, livesync.py)")
+    ls.add_argument("--state-dir", default=None, help="상태·출력 폴더(기본 HUB_LIVESYNC_DIR 또는 %%LOCALAPPDATA%%\\PersonalApiHub\\livesync)")
+    ls.add_argument("--pickle-dir", default=None, help="피클 관제 Drive 폴더(로컬 마운트/미러 경로)")
+    ls.add_argument("--values-dir", default=None, help="채용 DB 캐시 폴더(기본값은 cache-status와 동일)")
+    ls.add_argument("--ai-usage-cache", default=None, help="AI Usage Monitor 캐시 JSON 경로")
+    ls.add_argument("--hub-db", default=None, help="hub.sqlite3 경로")
+    ls.add_argument("--fileindex-db", default=None, help="Personal File Index 운영 DB 경로")
+    ls.add_argument("--owntracks-db", default=None, help="OwnTracks 수신기 로컬 DB 경로(요약 전용, 좌표 미조회)")
+    ls.add_argument("--owntracks-summary-url", default=None,
+                    help="OwnTracks HTTP 요약 엔드포인트 전체 URL(기본 환경 변수 HUB_OWNTRACKS_SUMMARY_URL). 지정 시 로컬 DB보다 우선")
+    ls.add_argument("--owntracks-token-env", default="HOMEWAKE_TOKEN",
+                    help="Bearer 토큰을 읽을 환경 변수 이름(기본 HOMEWAKE_TOKEN). 값 자체를 인자로 받지 않는다")
+    ls.add_argument("--owntracks-synthetic", action="store_true",
+                    help="합성/MOCK 응답 시험용으로 표시(connection=synthetic). 실서버 연결 시 쓰지 않는다")
+    lsub = ls.add_subparsers(dest="livesync_cmd", required=True)
+    lsub.add_parser("run", help="공급원을 조회해 원자적으로 갱신")
+    lsub.add_parser("status", help="마지막 갱신 결과 요약만 표시(조회 없음)")
     a = ap.parse_args(argv)
     out = sys.stdout
+    if a.cmd == "livesync":
+        import livesync as _ls
+        cfg: dict = {
+            "pickle_dir": a.pickle_dir,
+            "values_dir": a.values_dir or os.environ.get("HUB_VALUES_DIR", str(DEFAULT_VALUES_DIR)),
+            "ai_usage_cache": a.ai_usage_cache,
+            "hub_db": a.hub_db or a.state,
+            "fileindex_db": a.fileindex_db,
+            "owntracks_db": a.owntracks_db,
+            "owntracks_summary_url": a.owntracks_summary_url,
+            "owntracks_token_env": a.owntracks_token_env,
+            "owntracks_synthetic": bool(a.owntracks_synthetic),
+        }
+        runner = _ls.LiveSyncRunner(
+            _ls.build_default_adapters(cfg),
+            Path(a.state_dir) if a.state_dir else _ls.default_state_dir(),
+            hub_version=HUB_VERSION,
+            collector_cache_status=CollectorCache(cfg["values_dir"]).freshness(),
+        )
+        res = runner.run() if a.livesync_cmd == "run" else runner.status()
+        out.write(json.dumps(res, ensure_ascii=False, indent=2) + "\n")
+        return 0 if res.get("status") in ("OK", "LOCKED") else 1
     if a.cmd == "cache-import":
         res = CollectorCache(a.dir).import_dump(a.status, a.jobs, via=a.via, force=a.force)
         out.write(json.dumps(res, ensure_ascii=False, indent=2) + "\n")

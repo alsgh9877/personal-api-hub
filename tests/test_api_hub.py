@@ -382,7 +382,7 @@ class TestCollectorSheetAdapter(unittest.TestCase):
         self.assertIn("d_day", by["a::1"])                        # 기존 필드 유지(하위 호환)
 
     def test_hub_version_matches_release(self):
-        self.assertEqual(hub.HUB_VERSION, "0.3.2")
+        self.assertEqual(hub.HUB_VERSION, "0.4.0")
 
     def test_status_tab_masks_keys(self):
         text = json.dumps(self.adapter.collector_status(), ensure_ascii=False)
