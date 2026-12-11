@@ -3,7 +3,7 @@
 A small Python module that calls many APIs **the same way** and returns **the same response shape**.
 
 - Python 3.12, **standard library only**. Nothing to install.
-- Every registered tool is **OFF by default**.
+- Tools that need external authentication are **OFF by default**. Only the bundled loopback example (`local.example.status`) is **ON** by default; enabling an external tool is an explicit user action after setting its environment variable.
 - Key values are never stored. Only the **environment variable name** is registered.
 
 ## What it solves
