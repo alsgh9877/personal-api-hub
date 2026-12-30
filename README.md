@@ -141,3 +141,4 @@ python -m unittest discover -s tests -v
 ## 라이선스
 
 MIT — [LICENSE](LICENSE)
+CodeRabbit review test — 2026-12-30.
